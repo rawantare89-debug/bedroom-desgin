@@ -31,6 +31,39 @@
     border-radius: 20px; font: 13px Tahoma, Arial, sans-serif;
     pointer-events: none; z-index: 10;
   }
+
+  /* ---------- لوحة التخصيص ---------- */
+  #panel {
+    position: fixed; left: 14px; top: 118px; width: 235px; z-index: 10;
+    max-height: calc(100vh - 175px); overflow-y: auto;
+    background: rgba(35,35,40,.8); backdrop-filter: blur(8px);
+    color: #fff; padding: 14px; border-radius: 14px;
+    font: 13px Tahoma, Arial, sans-serif; direction: rtl;
+  }
+  #panel.hide { display: none; }
+  #panel h3 { font-size: 15px; margin-bottom: 4px; }
+  #panel .rt { margin: 12px 0 6px; color: #e6c27a; font-weight: bold; }
+  #panel .tabs { display: flex; gap: 5px; margin-bottom: 8px; }
+  #panel .tabs button {
+    flex: 1; padding: 6px 2px; border: 1px solid rgba(255,255,255,.25);
+    background: transparent; color: #fff; border-radius: 7px; cursor: pointer;
+    font: inherit; font-size: 12px; transition: .2s;
+  }
+  #panel .tabs button.on { background: #d9a441; color: #222; border-color: #d9a441; }
+  #panel .swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+  #panel .sw {
+    width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+    border: 2px solid rgba(255,255,255,.45); transition: .15s; padding: 0;
+  }
+  #panel .sw:hover { transform: scale(1.15); }
+  #panel .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #d9a441; }
+  #panel label { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  #panel input[type=color] { width: 44px; height: 28px; border: none; background: none; cursor: pointer; }
+  #panel #btnReset {
+    width: 100%; margin-top: 14px; padding: 8px; border: none; border-radius: 8px;
+    background: rgba(255,255,255,.16); color: #fff; font: inherit; cursor: pointer;
+  }
+  #panel #btnReset:hover { background: #c0392b; }
 </style>
 
 <script type="importmap">
@@ -46,6 +79,7 @@
 <body>
 
 <div id="ui">
+  <button id="btnPanel">🎨 تخصيص</button>
   <button id="btnTheme">🌙 ليل</button>
   <button id="btnLight">💡 الأنوار: تشغيل</button>
   <button id="btnFan">🌀 المروحة: تشغيل</button>
@@ -55,7 +89,39 @@
   <button data-view="wardrobe">🚪 الدولاب</button>
   <button data-view="dresser">🪞 التسريحة</button>
   <button data-view="corner">🪑 الركن</button>
+  <button data-view="desk">💻 المكتب</button>
+  <button data-view="cat">🐱 القطة</button>
 </div>
+
+<div id="panel">
+  <h3>🎨 تخصيص الغرفة</h3>
+
+  <div class="rt">الحيطان</div>
+  <div class="tabs">
+    <button data-wt="all" class="on">الكل</button>
+    <button data-wt="back">الخلفية</button>
+    <button data-wt="sides">الجانبية</button>
+  </div>
+  <div class="swatches" id="wallSw"></div>
+  <label>لون مخصص <input type="color" id="wallCustom" value="#9db0ad"></label>
+
+  <div class="rt">الأرضية</div>
+  <div class="tabs">
+    <button data-fl="oak" class="on">خشب</button>
+    <button data-fl="light">فاتح</button>
+    <button data-fl="dark">غامق</button>
+    <button data-fl="tile">رخام</button>
+  </div>
+
+  <div class="rt">غطاء السرير</div>
+  <div class="swatches" id="bedSw"></div>
+
+  <div class="rt">الستارة</div>
+  <div class="swatches" id="curSw"></div>
+
+  <button id="btnReset">↺ إعادة الضبط</button>
+</div>
+
 <div id="hint">اسحب بالماوس للدوران • العجلة للتقريب • زر الماوس اليمين للتحريك</div>
 
 <script type="module">
@@ -94,7 +160,6 @@ controls.update();
 const hemi = new THREE.HemisphereLight(0xffffff, 0xd8c8b0, 2.0);
 scene.add(hemi);
 
-// الشمس بتدخل من الشباك
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.6);
 sun.position.set(9, 3.4, -1);
 sun.target.position.set(-3, 0, -3);
@@ -110,12 +175,14 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
-const lampLights = [];   // الأنوار النقطية
-const glows = [];        // الخامات المضيئة
+const lampLights = [];
+const glows = [];
 
 /* =====================================================
    دوال مساعدة
 ===================================================== */
+const $ = id => document.getElementById(id);
+
 const mat = (c, o) => (c && c.isMaterial)
   ? c
   : new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
@@ -144,7 +211,6 @@ function group(x, y, z, ry = 0, p = scene) {
   return g;
 }
 
-// خامة مضيئة (بتنوّر لما الأنوار تشتغل)
 function glow(color = 0xffd9a0, k = 1) {
   const m = new THREE.MeshStandardMaterial({
     color: 0xfff4e0, emissive: color, emissiveIntensity: 0,
@@ -162,6 +228,14 @@ function plight(x, y, z, k, parent = scene, color = 0xffd2a0) {
   return l;
 }
 
+// تغيير ألوان بنعومة (للحيطان والأرضية والأغطية)
+const fades = [];
+function fadeTo(material, hex, k = 1) {
+  let f = fades.find(o => o.m === material);
+  if (!f) { f = { m: material, c: new THREE.Color() }; fades.push(f); }
+  f.c.set(hex).multiplyScalar(k);
+}
+
 /* =====================================================
    الألوان والخامات
 ===================================================== */
@@ -176,10 +250,18 @@ const mirrorMat = new THREE.MeshStandardMaterial({
   emissive: 0x6f8f9a, emissiveIntensity: 0.3
 });
 
+// خامات قابلة للتغيير
+const backWall = mat(C.sage);
+const sideWall = mat(C.cream);
+const bedTop   = mat(0x5f8a8b);
+const bedSide  = mat(0x4c7576);
+const curA     = mat(C.teal);
+const curB     = mat(0x3f6f73);
+
 /* =====================================================
    الخامات المرسومة (Canvas)
 ===================================================== */
-function woodTex() {
+function woodTex(h = 28, s = 45, l = 50) {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
   const g = c.getContext("2d");
@@ -188,7 +270,7 @@ function woodTex() {
     let x = -((r * 173) % 400);
     while (x < 1024) {
       const w = 380 + Math.random() * 260;
-      g.fillStyle = `hsl(${28 + Math.random() * 6},${45 + Math.random() * 10}%,${50 + Math.random() * 10}%)`;
+      g.fillStyle = `hsl(${h + Math.random() * 6},${s + Math.random() * 10}%,${l + Math.random() * 10}%)`;
       g.fillRect(x, r * ph, w, ph);
       for (let k = 0; k < 14; k++) {
         g.strokeStyle = `rgba(90,55,25,${0.05 + Math.random() * 0.08})`;
@@ -208,6 +290,40 @@ function woodTex() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(2, 2);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+function tileTex() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 1024;
+  const g = c.getContext("2d");
+  const n = 4, s = 1024 / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const v = 215 + Math.random() * 25;
+    g.fillStyle = `rgb(${v},${v - 3},${v - 9})`;
+    g.fillRect(i * s, j * s, s, s);
+    g.strokeStyle = "rgba(150,140,130,.28)";
+    g.lineWidth = 2;
+    for (let k = 0; k < 4; k++) {
+      g.beginPath();
+      g.moveTo(i * s + Math.random() * s, j * s);
+      g.bezierCurveTo(i * s + Math.random() * s, j * s + s * 0.3,
+                      i * s + Math.random() * s, j * s + s * 0.6,
+                      i * s + Math.random() * s, j * s + s);
+      g.stroke();
+    }
+  }
+  g.strokeStyle = "#a69d90";
+  g.lineWidth = 6;
+  for (let i = 0; i <= n; i++) {
+    g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, 1024); g.stroke();
+    g.beginPath(); g.moveTo(0, i * s); g.lineTo(1024, i * s); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
@@ -295,6 +411,25 @@ function artTex(kind) {
   return t;
 }
 
+function screenTex() {
+  const c = document.createElement("canvas");
+  c.width = 320; c.height = 200;
+  const g = c.getContext("2d");
+  const gr = g.createLinearGradient(0, 0, 320, 200);
+  gr.addColorStop(0, "#1c3b6e"); gr.addColorStop(1, "#6a4c93");
+  g.fillStyle = gr; g.fillRect(0, 0, 320, 200);
+  g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect(30, 26, 170, 112);
+  g.fillStyle = "#4f7f82"; g.fillRect(30, 26, 170, 16);
+  g.fillStyle = "#c9c9c9";
+  for (let i = 0; i < 6; i++) g.fillRect(40, 54 + i * 14, 60 + (i * 37) % 90, 6);
+  g.fillStyle = "rgba(20,20,30,.85)"; g.fillRect(0, 176, 320, 24);
+  g.fillStyle = "#d9a441"; g.fillRect(10, 182, 12, 12);
+  g.fillStyle = "#fff"; g.fillRect(270, 184, 40, 8);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 const skyDay = skyTex(false), skyNight = skyTex(true);
 
 /* =====================================================
@@ -302,10 +437,14 @@ const skyDay = skyTex(false), skyNight = skyTex(true);
 ===================================================== */
 const W = 10, H = 3.4, D = 10;
 
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(W, D),
-  new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.55 })
-);
+const floorTextures = {
+  oak:   woodTex(28, 45, 50),
+  light: woodTex(36, 38, 72),
+  dark:  woodTex(22, 30, 26),
+  tile:  tileTex()
+};
+const floorMat = new THREE.MeshStandardMaterial({ map: floorTextures.oak, roughness: 0.55 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
@@ -317,16 +456,15 @@ function wallPlane(w, h, c, pos, rot) {
   m.receiveShadow = true;
   scene.add(m);
 }
-wallPlane(W, D, C.white, [0, H, 0], [Math.PI / 2, 0, 0]);               // السقف
-wallPlane(W, H, C.sage, [0, H / 2, -D / 2], [0, 0, 0]);                  // الخلفي
-wallPlane(D, H, C.cream, [-W / 2, H / 2, 0], [0, Math.PI / 2, 0]);       // الأيسر
+wallPlane(W, D, C.white, [0, H, 0], [Math.PI / 2, 0, 0]);                 // السقف
+wallPlane(W, H, backWall, [0, H / 2, -D / 2], [0, 0, 0]);                  // الخلفي
+wallPlane(D, H, sideWall, [-W / 2, H / 2, 0], [0, Math.PI / 2, 0]);        // الأيسر
 
-// الحائط الأيمن (فيه فتحة للشباك عشان الشمس تدخل بجد)
-const wm = mat(C.cream);
-box(0.2, H, 1.7, wm, 5.1, H / 2, -4.15);
-box(0.2, H, 6.1, wm, 5.1, H / 2, 1.95);
-box(0.2, 1.0, 2.2, wm, 5.1, 0.5, -2.2);
-box(0.2, 0.8, 2.2, wm, 5.1, 3.0, -2.2);
+// الحائط الأيمن (فيه فتحة الشباك)
+box(0.2, H, 1.7, sideWall, 5.1, H / 2, -4.15);
+box(0.2, H, 6.1, sideWall, 5.1, H / 2, 1.95);
+box(0.2, 1.0, 2.2, sideWall, 5.1, 0.5, -2.2);
+box(0.2, 0.8, 2.2, sideWall, 5.1, 3.0, -2.2);
 
 // البردورات
 box(W, 0.12, 0.03, C.trim, 0, 0.06, -4.985);
@@ -360,7 +498,6 @@ const glass = new THREE.Mesh(
 glass.position.set(0, 1.8, 0);
 win.add(glass);
 
-// الستائر
 const cur = group(4.86, 0, -2.2, -Math.PI / 2);
 cyl(0.02, 0.02, 3.5, gold, 0, 2.85, 0.14, cur, 12).rotation.z = Math.PI / 2;
 sph(0.045, gold, -1.75, 2.85, 0.14, cur);
@@ -369,7 +506,7 @@ sph(0.045, gold, 1.75, 2.85, 0.14, cur);
   for (let i = 0; i < 9; i++) {
     const x = side * (1.0 + i * 0.1);
     const z = 0.12 + (i % 2) * 0.05;
-    box(0.1, 2.55, 0.06, i % 2 ? 0x3f6f73 : C.teal, x, 1.55, z, cur);
+    box(0.1, 2.55, 0.06, i % 2 ? curB : curA, x, 1.55, z, cur);
   }
 });
 const sheer = new THREE.Mesh(
@@ -380,7 +517,7 @@ sheer.position.set(0, 1.7, 0.08);
 cur.add(sheer);
 
 /* =====================================================
-   الباب والساعة وتفاصيل الحيطة الشمال
+   الباب والساعة
 ===================================================== */
 const door = group(-4.97, 0, 1.8, Math.PI / 2);
 box(0.08, 2.2, 0.07, C.trim, -0.54, 1.1, 0.03, door);
@@ -391,9 +528,8 @@ box(0.72, 0.8, 0.012, 0xe6dece, 0, 0.62, 0.07, door);
 box(0.72, 0.8, 0.012, 0xe6dece, 0, 1.55, 0.07, door);
 sph(0.035, gold, 0.38, 1.0, 0.11, door);
 box(0.06, 0.16, 0.01, gold, 0.38, 1.0, 0.07, door);
-box(0.015, 0.12, 0.08, C.trim, -4.99, 1.25, 0.75);   // مفتاح النور
+box(0.015, 0.12, 0.08, C.trim, -4.99, 1.25, 0.75);
 
-// ساعة حائط بتمشي على وقت جهازك
 const clockG = group(-4.98, 2.3, -0.3, Math.PI / 2);
 clockG.add(Object.assign(new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.02, 12, 48), mat(C.walnut)), { castShadow: true }));
 const face = cyl(0.26, 0.26, 0.02, 0xfaf6ee, 0, 0, 0.01, clockG, 48);
@@ -431,7 +567,6 @@ cyl(0.22, 0.18, 0.3, 0xc9a46a, -0.8, 2.93, 0, ward, 20);
 rbox(0.9, 0.3, 0.5, 0.05, C.teal, 0.5, 2.97, 0, ward);
 rbox(0.6, 0.18, 0.4, 0.04, C.mustard, 0.5, 3.21, 0, ward);
 
-// سلة غسيل
 const hamper = group(-4.3, 0, -0.55);
 cyl(0.28, 0.24, 0.6, 0xc9a46a, 0, 0.3, 0, hamper, 24);
 cyl(0.25, 0.25, 0.04, 0xb58d55, 0, 0.62, 0, hamper, 24);
@@ -441,26 +576,22 @@ sph(0.2, 0xe9d8cf, 0, 0.7, 0, hamper, 1, 0.5, 1);
    السرير
 ===================================================== */
 const bed = group(0, 0, 0);
-// الهيكل والرجول
 box(2.3, 0.3, 2.45, C.walnut, 0, 0.3, -3.68, bed);
 [[-1.1, -2.55], [1.1, -2.55], [-1.1, -4.8], [1.1, -4.8]].forEach(([x, z]) => box(0.09, 0.15, 0.09, 0x3a2a20, x, 0.075, z, bed));
-// اللمبات تحت السرير
 const bedGlow = glow(0xffb870, 1.2);
 box(2.2, 0.02, 0.02, bedGlow, 0, 0.14, -2.46, bed);
 box(0.02, 0.02, 2.2, bedGlow, -1.15, 0.14, -3.6, bed);
 box(0.02, 0.02, 2.2, bedGlow, 1.15, 0.14, -3.6, bed);
 plight(0, 0.1, -3.2, 3, scene, 0xffb070);
 
-// المرتبة واللحاف
 rbox(2.1, 0.28, 2.2, 0.06, C.white, 0, 0.59, -3.72, bed);
-rbox(2.2, 0.14, 1.55, 0.05, 0x5f8a8b, 0, 0.78, -3.1, bed);
-box(0.06, 0.36, 1.55, 0x4c7576, -1.1, 0.6, -3.1, bed);
-box(0.06, 0.36, 1.55, 0x4c7576, 1.1, 0.6, -3.1, bed);
-box(2.2, 0.36, 0.06, 0x4c7576, 0, 0.6, -2.33, bed);
+rbox(2.2, 0.14, 1.55, 0.05, bedTop, 0, 0.78, -3.1, bed);
+box(0.06, 0.36, 1.55, bedSide, -1.1, 0.6, -3.1, bed);
+box(0.06, 0.36, 1.55, bedSide, 1.1, 0.6, -3.1, bed);
+box(2.2, 0.36, 0.06, bedSide, 0, 0.6, -2.33, bed);
 rbox(2.24, 0.05, 0.55, 0.02, C.mustard, 0, 0.88, -2.75, bed);
 for (let i = 0; i < 4; i++) box(2.25, 0.052, 0.025, 0xb98425, 0, 0.88, -2.9 + i * 0.1, bed);
 
-// المخدات
 [-0.55, 0.55].forEach(x => {
   rbox(0.85, 0.5, 0.17, 0.07, C.white, x, 0.98, -4.74, bed).rotation.x = -0.2;
   rbox(0.8, 0.15, 0.5, 0.06, C.linen, x, 0.81, -4.33, bed);
@@ -468,7 +599,6 @@ for (let i = 0; i < 4; i++) box(2.25, 0.052, 0.025, 0xb98425, 0, 0.88, -2.9 + i 
 rbox(0.5, 0.42, 0.12, 0.05, C.mustard, 0, 1.02, -4.45, bed).rotation.x = -0.5;
 cyl(0.09, 0.09, 0.7, C.terra, 0, 0.94, -3.85, bed, 20).rotation.z = Math.PI / 2;
 
-// ضهر السرير
 rbox(2.6, 1.45, 0.14, 0.04, 0xb9a58f, 0, 1.0, -4.92, bed);
 [-0.82, 0, 0.82].forEach(x => rbox(0.78, 1.2, 0.06, 0.04, 0xc6b39d, x, 1.05, -4.82, bed));
 box(2.6, 0.03, 0.02, glow(0xffc98a, 1), 0, 1.76, -4.985, bed);
@@ -492,6 +622,23 @@ rbox(0.6, 0.07, 0.35, 0.03, 0xc9a898, -0.4, 0.64, 0, bench).rotation.y = 0.15;
   s.rotation.y = r;
   rbox(0.13, 0.02, 0.29, 0.01, 0x8a6a50, x, 0.02, z).rotation.y = r;
 });
+
+/* =====================================================
+   القطة 🐱
+===================================================== */
+const cat = group(1.6, 0.02, -2.1, 0.6);
+const catCol = 0xd9a066, catDark = 0xa9702f;
+const catBody = sph(0.16, catCol, 0, 0.1, 0, cat, 1.5, 0.8, 1);
+sph(0.1, catCol, 0.25, 0.13, 0.03, cat);
+addM(new THREE.ConeGeometry(0.03, 0.06, 4), mat(catCol), 0.26, 0.23, 0.08, cat);
+addM(new THREE.ConeGeometry(0.03, 0.06, 4), mat(catCol), 0.26, 0.23, -0.02, cat);
+sph(0.012, 0x222222, 0.34, 0.15, 0.07, cat);
+sph(0.012, 0x222222, 0.34, 0.15, -0.01, cat);
+sph(0.016, 0xe89aa8, 0.355, 0.12, 0.03, cat);
+sph(0.05, catDark, -0.05, 0.17, 0.04, cat, 1.6, 0.4, 1.2);
+sph(0.04, catDark, 0.08, 0.17, -0.06, cat, 1.4, 0.4, 1);
+const tail = addM(new THREE.TorusGeometry(0.2, 0.025, 8, 20, Math.PI * 1.1), mat(catCol), 0, 0.03, 0, cat);
+tail.rotation.x = Math.PI / 2;
 
 /* =====================================================
    الكوميدينو واللمبات
@@ -539,19 +686,19 @@ function nightstand(x) {
 const nsL = nightstand(-1.75);
 tableLamp(nsL, 0.12, 0.69, -0.05);
 books(nsL, -0.14, 0.69, 0.04, 4, 0.2);
-cyl(0.04, 0.035, 0.09, 0xdfe9ee, -0.12, 0.99 - 0.3, 0.14, nsL, 14, { transparent: true, opacity: 0.7 });
+cyl(0.04, 0.035, 0.09, 0xdfe9ee, -0.12, 0.69, 0.14, nsL, 14, { transparent: true, opacity: 0.7 });
 
 const nsR = nightstand(1.75);
 tableLamp(nsR, -0.12, 0.69, -0.05);
 succulent(nsR, 0.17, 0.69, 0.1);
-{ // منبه
+{
   const ck = group(0.08, 0.69, 0.16, -0.3, nsR);
   rbox(0.14, 0.1, 0.06, 0.02, 0x2b2b2b, 0, 0.05, 0, ck);
   box(0.1, 0.05, 0.005, glow(0xff5544, 1.5), 0, 0.05, 0.032, ck);
 }
 
 /* =====================================================
-   الصور على الحيطة والأرفف
+   الصور والأرفف + إضاءة الزينة
 ===================================================== */
 function artFrame(x, y, w, h, kind) {
   box(w + 0.06, h + 0.06, 0.04, C.walnut, x, y, -4.98);
@@ -585,6 +732,28 @@ function wallShelf(x) {
 wallShelf(-3.0);
 wallShelf(3.4);
 
+// إضاءة زينة ملونة ✨
+const fairyMats = [0xffd27a, 0xff9db5, 0x9fd8ff, 0xb8f0b0].map(c => glow(c, 1.4));
+function fairy(x0, x1, y, sag, n) {
+  const pts = [];
+  for (let i = 0; i <= n * 3; i++) {
+    const t = i / (n * 3);
+    pts.push(new THREE.Vector3(x0 + (x1 - x0) * t, y - Math.sin(Math.PI * t) * sag, -4.97));
+  }
+  scene.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: 0x2a2a2a })
+  ));
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), fairyMats[i % 4]);
+    b.position.set(x0 + (x1 - x0) * t, y - Math.sin(Math.PI * t) * sag - 0.03, -4.96);
+    scene.add(b);
+  }
+}
+fairy(-4.9, 0, 3.22, 0.14, 9);
+fairy(0, 4.9, 3.22, 0.14, 9);
+
 /* =====================================================
    التسريحة والمراية
 ===================================================== */
@@ -597,36 +766,102 @@ box(1.68, 0.04, 0.54, 0x7d5a40, 0, 1.02, 0, dr);
   box(0.74, 0.24, 0.02, 0x8a6447, x, y, 0.255, dr);
   sph(0.02, gold, x, y, 0.28, dr);
 }));
-// مراية دايرية
 const mir = cyl(0.43, 0.43, 0.02, mirrorMat, 0, 1.85, -0.2, dr, 48);
 mir.rotation.x = Math.PI / 2;
 const mirFrame = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.03, 12, 48), gold);
 mirFrame.position.set(0, 1.85, -0.2);
 mirFrame.castShadow = true;
 dr.add(mirFrame);
-// حاجات فوق التسريحة
 rbox(0.4, 0.02, 0.25, 0.01, gold, -0.5, 1.05, 0, dr);
 cyl(0.03, 0.03, 0.09, 0xe8b7d4, -0.58, 1.1, 0, dr, 14, { roughness: 0.2 });
 cyl(0.012, 0.012, 0.04, gold, -0.58, 1.17, 0, dr, 8);
 cyl(0.025, 0.025, 0.13, 0xb7d8e8, -0.48, 1.12, 0.04, dr, 14, { roughness: 0.2 });
 cyl(0.015, 0.015, 0.04, C.walnut, -0.48, 1.21, 0.04, dr, 8);
 rbox(0.25, 0.1, 0.18, 0.03, 0xe8b7c0, 0.2, 1.09, 0.02, dr);
-// فازة ورد
 cyl(0.05, 0.07, 0.2, C.linen, 0.65, 1.14, 0, dr, 16);
 [[-0.05, 0.1], [0.04, 0.15], [0, 0.2], [0.06, 0.08], [-0.03, 0.17]].forEach(([dx, dy], i) => {
   const s = cyl(0.004, 0.004, 0.3, 0x4a7a3f, 0.65 + dx, 1.35, 0, dr, 6);
   s.rotation.z = -dx * 2;
   sph(0.045, [0xe89aa8, 0xf5d36b, 0xf2f2f2, 0xe27a5a, 0xf5b5c8][i], 0.65 + dx * 2.2, 1.5 + dy * 0.3, 0, dr);
 });
-// برواز صورة
 box(0.16, 0.2, 0.02, gold, 0.28, 1.14, -0.15, dr).rotation.x = -0.2;
-// بوف
 const pouf = group(0, 0, 0.9, 0, dr);
 cyl(0.26, 0.26, 0.38, C.mustard, 0, 0.19, 0, pouf, 32);
 cyl(0.24, 0.26, 0.04, 0xe3b455, 0, 0.4, 0, pouf, 32);
 
 /* =====================================================
-   الكنبة الصغيرة (ركن القراءة) ولمبة الأرضية
+   ركن المكتب 💻
+===================================================== */
+const desk = group(4.65, 0, 3.7, -Math.PI / 2);
+box(1.5, 0.05, 0.7, C.oak, 0, 0.76, 0, desk);
+box(0.04, 0.74, 0.64, C.walnut, -0.72, 0.37, 0, desk);
+box(0.45, 0.72, 0.62, C.walnut, 0.5, 0.37, 0, desk);
+[0.12, 0.37, 0.62].forEach(y => {
+  box(0.4, 0.2, 0.02, 0x8a6447, 0.5, y, 0.315, desk);
+  sph(0.016, gold, 0.5, y, 0.335, desk);
+});
+
+// لابتوب
+rbox(0.34, 0.015, 0.23, 0.005, 0xb8bcc2, -0.2, 0.793, 0.02, desk, { metalness: 0.6, roughness: 0.4 });
+box(0.3, 0.003, 0.1, 0x2b2b2b, -0.2, 0.803, 0.0, desk);
+const lid = group(-0.2, 0.8, -0.1, 0, desk);
+lid.rotation.x = -0.25;
+rbox(0.34, 0.22, 0.01, 0.004, 0xb8bcc2, 0, 0.11, 0, lid, { metalness: 0.6, roughness: 0.4 });
+const scr = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.31, 0.19),
+  new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: screenTex(), emissiveIntensity: 0.95 })
+);
+scr.position.set(0, 0.11, 0.0055);
+lid.add(scr);
+const scrLight = new THREE.PointLight(0x7fb8ff, 0.7, 2.5, 2);
+scrLight.position.set(-0.2, 0.95, 0.25);
+desk.add(scrLight);
+
+// أباجورة مكتب
+const dlamp = group(-0.62, 0.785, -0.2, 0, desk);
+cyl(0.07, 0.08, 0.02, 0x2b2b2b, 0, 0.01, 0, dlamp, 20);
+cyl(0.008, 0.008, 0.32, gold, 0, 0.18, 0, dlamp, 8);
+cyl(0.008, 0.008, 0.22, gold, 0.1, 0.34, 0, dlamp, 8).rotation.z = Math.PI / 2;
+const dShade = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.075, 0.09, 20, 1, true), glow(0xffc888, 1));
+dShade.position.set(0.21, 0.3, 0);
+dlamp.add(dShade);
+sph(0.025, glow(0xffe0a8, 2), 0.21, 0.29, 0, dlamp);
+plight(0.21, 0.25, 0, 6, dlamp, 0xffe0b0);
+
+// كوباية وكتب ونبتة
+cyl(0.04, 0.035, 0.09, C.terra, 0.28, 0.83, -0.18, desk, 18);
+addM(new THREE.TorusGeometry(0.025, 0.007, 8, 12), mat(C.terra), 0.325, 0.83, -0.18, desk).rotation.y = Math.PI / 2;
+books(desk, 0.58, 0.785, -0.2, 5, 0.1);
+succulent(desk, 0.62, 0.785, 0.17);
+rbox(0.2, 0.015, 0.28, 0.004, C.mustard, 0.12, 0.79, 0.15, desk).rotation.y = 0.25;
+
+// كرسي المكتب (بيتحرك حركة خفيفة)
+const dchair = group(0, 0, 0.85, Math.PI + 0.5, desk);
+cyl(0.03, 0.03, 0.3, 0x333333, 0, 0.25, 0, dchair, 10);
+for (let i = 0; i < 5; i++) {
+  const leg = group(0, 0.07, 0, i * Math.PI * 2 / 5, dchair);
+  box(0.28, 0.03, 0.05, 0x222222, 0.14, 0, 0, leg);
+  sph(0.025, 0x111111, 0.28, -0.03, 0, leg);
+}
+rbox(0.5, 0.08, 0.48, 0.03, 0x3f4a52, 0, 0.46, 0, dchair);
+rbox(0.46, 0.52, 0.07, 0.03, 0x3f4a52, 0, 0.78, -0.22, dchair).rotation.x = -0.1;
+box(0.04, 0.2, 0.04, 0x222222, 0, 0.55, -0.2, dchair);
+
+// لوحة فلين
+const cork = group(4.97, 1.85, 3.7, -Math.PI / 2);
+box(1.26, 0.81, 0.025, C.walnut, 0, 0, -0.005, cork);
+box(1.2, 0.75, 0.03, 0xc19a6b, 0, 0, 0, cork);
+[[-0.4, 0.2, 0xf5d36b, 0.1], [-0.1, 0.17, 0xf5b5c8, -0.12], [0.22, 0.22, 0x9fd8ff, 0.08],
+ [-0.3, -0.15, 0xb8f0b0, -0.08], [0.0, -0.12, 0xf5d36b, 0.15], [0.35, -0.12, 0xf5b5c8, -0.1]
+].forEach(([x, y, col, r]) => {
+  const n = box(0.16, 0.16, 0.006, col, x, y, 0.02, cork);
+  n.rotation.z = r;
+  sph(0.012, 0xc0392b, x, y + 0.06, 0.03, cork);
+});
+box(0.22, 0.17, 0.004, 0xffffff, 0.45, 0.2, 0.019, cork).rotation.z = 0.05;
+
+/* =====================================================
+   الكنبة الصغيرة ولمبة الأرضية
 ===================================================== */
 const armc = group(3.7, 0, -3.9, -1.25);
 [[-0.38, -0.34], [0.38, -0.34], [-0.38, 0.36], [0.38, 0.36]].forEach(([a, b]) =>
@@ -672,12 +907,10 @@ function bigPlant(x, z, s = 1) {
 }
 bigPlant(-4.2, -4.3, 1.3);
 
-// نبتة معلّقة
 {
-  const hp = group(-1.3, 0, 0);
-  const cord = cyl(0.004, 0.004, 0.8, 0x222222, 0, H - 0.4, 0, hp, 6);
+  const hp = group(3.6, 0, -0.2);
+  cyl(0.004, 0.004, 0.8, 0x222222, 0, H - 0.4, 0, hp, 6);
   cyl(0.12, 0.08, 0.14, 0xe2d9c8, 0, H - 0.87, 0, hp, 16);
-  hp.position.set(3.6, 0, -0.2);
   for (let i = 0; i < 7; i++) {
     const a = i * 0.9;
     sph(0.05, 0x4f8a45, Math.cos(a) * 0.1, H - 0.98 - (i % 3) * 0.12, Math.sin(a) * 0.1, hp, 1, 2.2, 0.5);
@@ -713,7 +946,7 @@ pendant(-1.75, -4.3, 1.4);
 pendant(1.75, -4.3, 1.4);
 
 /* =====================================================
-   ذرات الغبار في شعاع الشمس
+   ذرات الغبار
 ===================================================== */
 const dustN = 80, dpos = new Float32Array(dustN * 3);
 for (let i = 0; i < dustN; i++) {
@@ -729,10 +962,9 @@ const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
 scene.add(dust);
 
 /* =====================================================
-   التحكم: ليل/نهار - أنوار - مروحة - زوايا الكاميرا
+   التحكم: ليل/نهار - أنوار - مروحة
 ===================================================== */
 let night = false, lightsOn = true, fanOn = true, fanSpeed = 0.1;
-const $ = id => document.getElementById(id);
 
 function applyState() {
   hemi.intensity = night ? 0.55 : 2.0;
@@ -756,12 +988,95 @@ $("btnLight").onclick = () => { lightsOn = !lightsOn; applyState(); };
 $("btnFan").onclick   = () => { fanOn = !fanOn; applyState(); };
 applyState();
 
+/* =====================================================
+   لوحة التخصيص 🎨
+===================================================== */
+const panel = $("panel");
+if (innerWidth < 800) panel.classList.add("hide");
+$("btnPanel").onclick = () => panel.classList.toggle("hide");
+
+const wallColors = [
+  [0x9db0ad, "أخضر مريمية"], [0xeae0cf, "كريمي"], [0xa9c6dc, "أزرق سماوي"],
+  [0xe8c4c4, "وردي"], [0xc9bfdc, "لافندر"], [0xf0dfa0, "أصفر فاتح"],
+  [0xb8b8b8, "رمادي"], [0x3f5878, "أزرق غامق"], [0xc98a6e, "تيراكوتا"], [0x56705f, "أخضر غامق"]
+];
+const bedColors = [
+  [0x5f8a8b, "تركواز"], [0x8a3f4a, "عنابي"], [0x3b4f7a, "كحلي"], [0x8c8c8c, "رمادي"],
+  [0xd9a0a8, "وردي"], [0x5f8a5f, "أخضر"], [0xe9e2d4, "أوف وايت"], [0x6a4c93, "بنفسجي"]
+];
+const curColors = [
+  [0x4f7f82, "تركواز"], [0x8a3f4a, "عنابي"], [0xd9a441, "خردلي"], [0xe9e2d4, "أوف وايت"],
+  [0x3b4f7a, "كحلي"], [0xb5654a, "تيراكوتا"], [0x6a4c93, "بنفسجي"], [0x5f8a5f, "أخضر"]
+];
+
+function makeSwatches(id, list, onPick) {
+  const host = $(id);
+  list.forEach(([hex, name]) => {
+    const b = document.createElement("button");
+    b.className = "sw";
+    b.title = name;
+    b.style.background = "#" + hex.toString(16).padStart(6, "0");
+    b.onclick = () => {
+      [...host.children].forEach(x => x.classList.remove("on"));
+      b.classList.add("on");
+      onPick(hex);
+    };
+    host.appendChild(b);
+  });
+}
+
+// الحيطان
+let wallTarget = "all";
+function setWall(hex) {
+  if (wallTarget !== "sides") fadeTo(backWall, hex);
+  if (wallTarget !== "back")  fadeTo(sideWall, hex);
+}
+makeSwatches("wallSw", wallColors, setWall);
+$("wallCustom").oninput = e => setWall(parseInt(e.target.value.slice(1), 16));
+document.querySelectorAll("[data-wt]").forEach(b => b.onclick = () => {
+  wallTarget = b.dataset.wt;
+  document.querySelectorAll("[data-wt]").forEach(x => x.classList.toggle("on", x === b));
+});
+
+// الأرضية
+function setFloor(key) {
+  floorMat.map = floorTextures[key];
+  floorMat.roughness = key === "tile" ? 0.25 : 0.55;
+  floorMat.needsUpdate = true;
+  document.querySelectorAll("[data-fl]").forEach(x => x.classList.toggle("on", x.dataset.fl === key));
+}
+document.querySelectorAll("[data-fl]").forEach(b => b.onclick = () => setFloor(b.dataset.fl));
+
+// السرير والستارة
+makeSwatches("bedSw", bedColors, hex => { fadeTo(bedTop, hex); fadeTo(bedSide, hex, 0.82); });
+makeSwatches("curSw", curColors, hex => { fadeTo(curA, hex); fadeTo(curB, hex, 0.8); });
+
+// إعادة الضبط
+$("btnReset").onclick = () => {
+  fadeTo(backWall, C.sage);
+  fadeTo(sideWall, C.cream);
+  fadeTo(bedTop, 0x5f8a8b);
+  fadeTo(bedSide, 0x5f8a8b, 0.82);
+  fadeTo(curA, C.teal);
+  fadeTo(curB, C.teal, 0.8);
+  setFloor("oak");
+  wallTarget = "all";
+  document.querySelectorAll("[data-wt]").forEach(x => x.classList.toggle("on", x.dataset.wt === "all"));
+  document.querySelectorAll("#panel .sw.on").forEach(x => x.classList.remove("on"));
+  $("wallCustom").value = "#9db0ad";
+};
+
+/* =====================================================
+   زوايا الكاميرا
+===================================================== */
 const views = {
   general:  { p: [0, 1.9, 4.7],     t: [0, 1.2, -2.5] },
   bed:      { p: [2.6, 1.6, -0.3],  t: [0, 0.8, -3.8] },
   wardrobe: { p: [-0.5, 1.6, -0.5], t: [-4.6, 1.2, -2.5] },
   dresser:  { p: [0.5, 1.6, 0.5],   t: [4.8, 1.0, 1.4] },
-  corner:   { p: [-0.5, 1.6, 0.5],  t: [4.0, 1.0, -3.5] }
+  corner:   { p: [-0.5, 1.6, 0.5],  t: [4.0, 1.0, -3.5] },
+  desk:     { p: [1.9, 1.7, 2.2],   t: [4.8, 0.9, 3.7] },
+  cat:      { p: [0.2, 1.3, -0.3],  t: [1.6, 0.1, -2.1] }
 };
 let goal = null;
 document.querySelectorAll("[data-view]").forEach(b => {
@@ -794,6 +1109,9 @@ function animate() {
   }
   controls.update();
 
+  // انتقال الألوان بنعومة
+  fades.forEach(f => f.m.color.lerp(f.c, 0.12));
+
   // المروحة
   fanSpeed += ((fanOn ? 0.12 : 0) - fanSpeed) * 0.02;
   blades.rotation.y += fanSpeed;
@@ -807,8 +1125,12 @@ function animate() {
   hMin.rotation.z = -m / 60 * Math.PI * 2;
   hHour.rotation.z = -h / 12 * Math.PI * 2;
 
-  // حركة النبات
+  // النباتات
   swayers.forEach(o => o.piv.rotation.z = o.base + Math.sin(t * 1.2 + o.ph) * 0.03);
+
+  // القطة بتتنفس وكرسي المكتب بيلف شوية
+  catBody.scale.y = 0.8 + Math.sin(t * 2) * 0.03;
+  dchair.rotation.y = Math.PI + 0.5 + Math.sin(t * 0.6) * 0.18;
 
   // الغبار
   if (dust.visible) {
