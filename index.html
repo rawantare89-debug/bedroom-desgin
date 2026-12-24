@@ -3,13 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>غرفة النوم 3D</title>
-
+<title>غرفة النوم 3D + VR</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #bfd8e8; }
   canvas { display: block; }
-
   #ui {
     position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
     display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
@@ -24,14 +22,12 @@
   }
   #ui button:hover { background: #d9a441; color: #222; }
   #ui .sep { width: 1px; background: rgba(255,255,255,.3); margin: 0 4px; }
-
   #hint {
-    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    position: fixed; bottom: 74px; left: 50%; transform: translateX(-50%);
     background: rgba(35,35,40,.7); color: #fff; padding: 7px 18px;
     border-radius: 20px; font: 13px Tahoma, Arial, sans-serif;
     pointer-events: none; z-index: 10;
   }
-
   /* ---------- لوحة التخصيص ---------- */
   #panel {
     position: fixed; left: 14px; top: 118px; width: 235px; z-index: 10;
@@ -65,7 +61,6 @@
   }
   #panel #btnReset:hover { background: #c0392b; }
 </style>
-
 <script type="importmap">
 {
   "imports": {
@@ -75,9 +70,7 @@
 }
 </script>
 </head>
-
 <body>
-
 <div id="ui">
   <button id="btnPanel">🎨 تخصيص</button>
   <button id="btnTheme">🌙 ليل</button>
@@ -92,10 +85,8 @@
   <button data-view="desk">💻 المكتب</button>
   <button data-view="cat">🐱 القطة</button>
 </div>
-
 <div id="panel">
   <h3>🎨 تخصيص الغرفة</h3>
-
   <div class="rt">الحيطان</div>
   <div class="tabs">
     <button data-wt="all" class="on">الكل</button>
@@ -104,7 +95,6 @@
   </div>
   <div class="swatches" id="wallSw"></div>
   <label>لون مخصص <input type="color" id="wallCustom" value="#9db0ad"></label>
-
   <div class="rt">الأرضية</div>
   <div class="tabs">
     <button data-fl="oak" class="on">خشب</button>
@@ -112,39 +102,31 @@
     <button data-fl="dark">غامق</button>
     <button data-fl="tile">رخام</button>
   </div>
-
   <div class="rt">غطاء السرير</div>
   <div class="swatches" id="bedSw"></div>
-
   <div class="rt">الستارة</div>
   <div class="swatches" id="curSw"></div>
-
   <button id="btnReset">↺ إعادة الضبط</button>
 </div>
-
 <div id="hint">اسحب بالماوس للدوران • العجلة للتقريب • زر الماوس اليمين للتحريك</div>
-
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-
+import { VRButton } from "three/addons/webxr/VRButton.js";
 /* =====================================================
    المشهد والكاميرا
 ===================================================== */
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xbfd8e8);
-
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(0, 1.9, 4.7);
-
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
-
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.2, -2.5);
 controls.enableDamping = true;
@@ -153,13 +135,11 @@ controls.minDistance = 0.5;
 controls.maxDistance = 8;
 controls.maxPolarAngle = 1.6;
 controls.update();
-
 /* =====================================================
    الإضاءة
 ===================================================== */
 const hemi = new THREE.HemisphereLight(0xffffff, 0xd8c8b0, 2.0);
 scene.add(hemi);
-
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.6);
 sun.position.set(9, 3.4, -1);
 sun.target.position.set(-3, 0, -3);
@@ -174,19 +154,15 @@ sun.shadow.camera.far = 30;
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-
 const lampLights = [];
 const glows = [];
-
 /* =====================================================
    دوال مساعدة
 ===================================================== */
 const $ = id => document.getElementById(id);
-
 const mat = (c, o) => (c && c.isMaterial)
   ? c
   : new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
-
 function addM(geo, m, x, y, z, parent) {
   const mesh = new THREE.Mesh(geo, m);
   mesh.position.set(x, y, z);
@@ -210,7 +186,6 @@ function group(x, y, z, ry = 0, p = scene) {
   p.add(g);
   return g;
 }
-
 function glow(color = 0xffd9a0, k = 1) {
   const m = new THREE.MeshStandardMaterial({
     color: 0xfff4e0, emissive: color, emissiveIntensity: 0,
@@ -227,7 +202,6 @@ function plight(x, y, z, k, parent = scene, color = 0xffd2a0) {
   lampLights.push(l);
   return l;
 }
-
 // تغيير ألوان بنعومة (للحيطان والأرضية والأغطية)
 const fades = [];
 function fadeTo(material, hex, k = 1) {
@@ -235,7 +209,6 @@ function fadeTo(material, hex, k = 1) {
   if (!f) { f = { m: material, c: new THREE.Color() }; fades.push(f); }
   f.c.set(hex).multiplyScalar(k);
 }
-
 /* =====================================================
    الألوان والخامات
 ===================================================== */
@@ -249,7 +222,6 @@ const mirrorMat = new THREE.MeshStandardMaterial({
   color: 0xcfe3ea, roughness: 0.05, metalness: 0.1,
   emissive: 0x6f8f9a, emissiveIntensity: 0.3
 });
-
 // خامات قابلة للتغيير
 const backWall = mat(C.sage);
 const sideWall = mat(C.cream);
@@ -257,7 +229,6 @@ const bedTop   = mat(0x5f8a8b);
 const bedSide  = mat(0x4c7576);
 const curA     = mat(C.teal);
 const curB     = mat(0x3f6f73);
-
 /* =====================================================
    الخامات المرسومة (Canvas)
 ===================================================== */
@@ -294,7 +265,6 @@ function woodTex(h = 28, s = 45, l = 50) {
   t.anisotropy = 8;
   return t;
 }
-
 function tileTex() {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
@@ -328,7 +298,6 @@ function tileTex() {
   t.anisotropy = 8;
   return t;
 }
-
 function skyTex(night) {
   const c = document.createElement("canvas");
   c.width = c.height = 512;
@@ -338,7 +307,6 @@ function skyTex(night) {
   else { gr.addColorStop(0, "#6db7ea"); gr.addColorStop(1, "#e4f4ff"); }
   g.fillStyle = gr;
   g.fillRect(0, 0, 512, 512);
-
   if (night) {
     for (let i = 0; i < 140; i++) {
       g.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.7})`;
@@ -373,7 +341,6 @@ function skyTex(night) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-
 function artTex(kind) {
   const c = document.createElement("canvas");
   c.width = 300; c.height = 400;
@@ -410,7 +377,6 @@ function artTex(kind) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-
 function screenTex() {
   const c = document.createElement("canvas");
   c.width = 320; c.height = 200;
@@ -429,14 +395,11 @@ function screenTex() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-
 const skyDay = skyTex(false), skyNight = skyTex(true);
-
 /* =====================================================
    الغرفة (أرضية - سقف - حيطان)
 ===================================================== */
 const W = 10, H = 3.4, D = 10;
-
 const floorTextures = {
   oak:   woodTex(28, 45, 50),
   light: woodTex(36, 38, 72),
@@ -448,7 +411,6 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
-
 function wallPlane(w, h, c, pos, rot) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(c));
   m.position.set(...pos);
@@ -459,13 +421,12 @@ function wallPlane(w, h, c, pos, rot) {
 wallPlane(W, D, C.white, [0, H, 0], [Math.PI / 2, 0, 0]);                 // السقف
 wallPlane(W, H, backWall, [0, H / 2, -D / 2], [0, 0, 0]);                  // الخلفي
 wallPlane(D, H, sideWall, [-W / 2, H / 2, 0], [0, Math.PI / 2, 0]);        // الأيسر
-
+wallPlane(W, H, sideWall, [0, H / 2, D / 2], [0, Math.PI, 0]);             // الأمامي (للـ VR)
 // الحائط الأيمن (فيه فتحة الشباك)
 box(0.2, H, 1.7, sideWall, 5.1, H / 2, -4.15);
 box(0.2, H, 6.1, sideWall, 5.1, H / 2, 1.95);
 box(0.2, 1.0, 2.2, sideWall, 5.1, 0.5, -2.2);
 box(0.2, 0.8, 2.2, sideWall, 5.1, 3.0, -2.2);
-
 // البردورات
 box(W, 0.12, 0.03, C.trim, 0, 0.06, -4.985);
 box(0.03, 0.12, D, C.trim, -4.985, 0.06, 0);
@@ -473,7 +434,6 @@ box(0.03, 0.12, D, C.trim, 4.985, 0.06, 0);
 box(W, 0.1, 0.05, C.trim, 0, H - 0.05, -4.975);
 box(0.05, 0.1, D, C.trim, -4.975, H - 0.05, 0);
 box(0.05, 0.1, D, C.trim, 4.975, H - 0.05, 0);
-
 /* =====================================================
    الشباك والستائر
 ===================================================== */
@@ -482,7 +442,6 @@ const sky = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), skyMat);
 sky.position.set(5.8, 3.5, -2.2);
 sky.rotation.y = -Math.PI / 2;
 scene.add(sky);
-
 const win = group(5.05, 0, -2.2, -Math.PI / 2);
 box(2.2, 0.08, 0.2, C.trim, 0, 2.56, 0, win);
 box(2.2, 0.08, 0.2, C.trim, 0, 1.04, 0, win);
@@ -497,7 +456,6 @@ const glass = new THREE.Mesh(
 );
 glass.position.set(0, 1.8, 0);
 win.add(glass);
-
 const cur = group(4.86, 0, -2.2, -Math.PI / 2);
 cyl(0.02, 0.02, 3.5, gold, 0, 2.85, 0.14, cur, 12).rotation.z = Math.PI / 2;
 sph(0.045, gold, -1.75, 2.85, 0.14, cur);
@@ -515,7 +473,6 @@ const sheer = new THREE.Mesh(
 );
 sheer.position.set(0, 1.7, 0.08);
 cur.add(sheer);
-
 /* =====================================================
    الباب والساعة
 ===================================================== */
@@ -529,7 +486,6 @@ box(0.72, 0.8, 0.012, 0xe6dece, 0, 1.55, 0.07, door);
 sph(0.035, gold, 0.38, 1.0, 0.11, door);
 box(0.06, 0.16, 0.01, gold, 0.38, 1.0, 0.07, door);
 box(0.015, 0.12, 0.08, C.trim, -4.99, 1.25, 0.75);
-
 const clockG = group(-4.98, 2.3, -0.3, Math.PI / 2);
 clockG.add(Object.assign(new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.02, 12, 48), mat(C.walnut)), { castShadow: true }));
 const face = cyl(0.26, 0.26, 0.02, 0xfaf6ee, 0, 0, 0.01, clockG, 48);
@@ -549,7 +505,6 @@ function hand(len, w, color, z) {
 const hHour = hand(0.14, 0.022, 0x222222, 0.032);
 const hMin  = hand(0.2, 0.014, 0x222222, 0.036);
 const hSec  = hand(0.22, 0.006, 0xc0392b, 0.04);
-
 /* =====================================================
    الدولاب
 ===================================================== */
@@ -566,12 +521,10 @@ box(2.5, 0.08, 0.82, C.walnut, 0, 2.74, 0, ward);
 cyl(0.22, 0.18, 0.3, 0xc9a46a, -0.8, 2.93, 0, ward, 20);
 rbox(0.9, 0.3, 0.5, 0.05, C.teal, 0.5, 2.97, 0, ward);
 rbox(0.6, 0.18, 0.4, 0.04, C.mustard, 0.5, 3.21, 0, ward);
-
 const hamper = group(-4.3, 0, -0.55);
 cyl(0.28, 0.24, 0.6, 0xc9a46a, 0, 0.3, 0, hamper, 24);
 cyl(0.25, 0.25, 0.04, 0xb58d55, 0, 0.62, 0, hamper, 24);
 sph(0.2, 0xe9d8cf, 0, 0.7, 0, hamper, 1, 0.5, 1);
-
 /* =====================================================
    السرير
 ===================================================== */
@@ -583,7 +536,6 @@ box(2.2, 0.02, 0.02, bedGlow, 0, 0.14, -2.46, bed);
 box(0.02, 0.02, 2.2, bedGlow, -1.15, 0.14, -3.6, bed);
 box(0.02, 0.02, 2.2, bedGlow, 1.15, 0.14, -3.6, bed);
 plight(0, 0.1, -3.2, 3, scene, 0xffb070);
-
 rbox(2.1, 0.28, 2.2, 0.06, C.white, 0, 0.59, -3.72, bed);
 rbox(2.2, 0.14, 1.55, 0.05, bedTop, 0, 0.78, -3.1, bed);
 box(0.06, 0.36, 1.55, bedSide, -1.1, 0.6, -3.1, bed);
@@ -591,23 +543,19 @@ box(0.06, 0.36, 1.55, bedSide, 1.1, 0.6, -3.1, bed);
 box(2.2, 0.36, 0.06, bedSide, 0, 0.6, -2.33, bed);
 rbox(2.24, 0.05, 0.55, 0.02, C.mustard, 0, 0.88, -2.75, bed);
 for (let i = 0; i < 4; i++) box(2.25, 0.052, 0.025, 0xb98425, 0, 0.88, -2.9 + i * 0.1, bed);
-
 [-0.55, 0.55].forEach(x => {
   rbox(0.85, 0.5, 0.17, 0.07, C.white, x, 0.98, -4.74, bed).rotation.x = -0.2;
   rbox(0.8, 0.15, 0.5, 0.06, C.linen, x, 0.81, -4.33, bed);
 });
 rbox(0.5, 0.42, 0.12, 0.05, C.mustard, 0, 1.02, -4.45, bed).rotation.x = -0.5;
 cyl(0.09, 0.09, 0.7, C.terra, 0, 0.94, -3.85, bed, 20).rotation.z = Math.PI / 2;
-
 rbox(2.6, 1.45, 0.14, 0.04, 0xb9a58f, 0, 1.0, -4.92, bed);
 [-0.82, 0, 0.82].forEach(x => rbox(0.78, 1.2, 0.06, 0.04, 0xc6b39d, x, 1.05, -4.82, bed));
 box(2.6, 0.03, 0.02, glow(0xffc98a, 1), 0, 1.76, -4.985, bed);
-
 // سجادة
 box(4.4, 0.02, 3.4, 0xe6dccb, 0, 0.01, -3.2);
 box(4.0, 0.022, 3.0, 0xcdb99a, 0, 0.011, -3.2);
 for (let i = 0; i < 5; i++) box(4.0, 0.024, 0.04, i % 2 ? C.teal : C.terra, 0, 0.012, -1.9 - i * 0.05);
-
 // مقعد قدام السرير
 const bench = group(0, 0, -1.95);
 rbox(1.7, 0.14, 0.45, 0.04, C.linen, 0, 0.46, 0, bench);
@@ -615,14 +563,12 @@ rbox(1.7, 0.14, 0.45, 0.04, C.linen, 0, 0.46, 0, bench);
   cyl(0.03, 0.02, 0.4, 0x2b2b2b, x, 0.2, z, bench, 10));
 rbox(0.6, 0.07, 0.35, 0.03, 0xd9b8a8, -0.4, 0.57, 0, bench);
 rbox(0.6, 0.07, 0.35, 0.03, 0xc9a898, -0.4, 0.64, 0, bench).rotation.y = 0.15;
-
 // شباشب
 [[-1.5, -2.0, 0.2], [-1.35, -2.05, -0.1]].forEach(([x, z, r]) => {
   const s = rbox(0.12, 0.05, 0.28, 0.02, 0xe8c9b0, x, 0.045, z);
   s.rotation.y = r;
   rbox(0.13, 0.02, 0.29, 0.01, 0x8a6a50, x, 0.02, z).rotation.y = r;
 });
-
 /* =====================================================
    القطة 🐱
 ===================================================== */
@@ -639,7 +585,6 @@ sph(0.05, catDark, -0.05, 0.17, 0.04, cat, 1.6, 0.4, 1.2);
 sph(0.04, catDark, 0.08, 0.17, -0.06, cat, 1.4, 0.4, 1);
 const tail = addM(new THREE.TorusGeometry(0.2, 0.025, 8, 20, Math.PI * 1.1), mat(catCol), 0, 0.03, 0, cat);
 tail.rotation.x = Math.PI / 2;
-
 /* =====================================================
    الكوميدينو واللمبات
 ===================================================== */
@@ -687,7 +632,6 @@ const nsL = nightstand(-1.75);
 tableLamp(nsL, 0.12, 0.69, -0.05);
 books(nsL, -0.14, 0.69, 0.04, 4, 0.2);
 cyl(0.04, 0.035, 0.09, 0xdfe9ee, -0.12, 0.69, 0.14, nsL, 14, { transparent: true, opacity: 0.7 });
-
 const nsR = nightstand(1.75);
 tableLamp(nsR, -0.12, 0.69, -0.05);
 succulent(nsR, 0.17, 0.69, 0.1);
@@ -696,7 +640,6 @@ succulent(nsR, 0.17, 0.69, 0.1);
   rbox(0.14, 0.1, 0.06, 0.02, 0x2b2b2b, 0, 0.05, 0, ck);
   box(0.1, 0.05, 0.005, glow(0xff5544, 1.5), 0, 0.05, 0.032, ck);
 }
-
 /* =====================================================
    الصور والأرفف + إضاءة الزينة
 ===================================================== */
@@ -713,7 +656,6 @@ function artFrame(x, y, w, h, kind) {
 artFrame(-0.85, 2.4, 0.5, 0.7, 1);
 artFrame(0, 2.5, 0.7, 0.95, 0);
 artFrame(0.85, 2.4, 0.5, 0.7, 2);
-
 function bookRow(parent, x, y, z, n) {
   const cols = [C.teal, C.mustard, C.terra, C.linen, 0x2f4f52, 0xb9a58f];
   let cx = x;
@@ -731,7 +673,6 @@ function wallShelf(x) {
 }
 wallShelf(-3.0);
 wallShelf(3.4);
-
 // إضاءة زينة ملونة ✨
 const fairyMats = [0xffd27a, 0xff9db5, 0x9fd8ff, 0xb8f0b0].map(c => glow(c, 1.4));
 function fairy(x0, x1, y, sag, n) {
@@ -753,7 +694,6 @@ function fairy(x0, x1, y, sag, n) {
 }
 fairy(-4.9, 0, 3.22, 0.14, 9);
 fairy(0, 4.9, 3.22, 0.14, 9);
-
 /* =====================================================
    التسريحة والمراية
 ===================================================== */
@@ -788,7 +728,6 @@ box(0.16, 0.2, 0.02, gold, 0.28, 1.14, -0.15, dr).rotation.x = -0.2;
 const pouf = group(0, 0, 0.9, 0, dr);
 cyl(0.26, 0.26, 0.38, C.mustard, 0, 0.19, 0, pouf, 32);
 cyl(0.24, 0.26, 0.04, 0xe3b455, 0, 0.4, 0, pouf, 32);
-
 /* =====================================================
    ركن المكتب 💻
 ===================================================== */
@@ -800,7 +739,6 @@ box(0.45, 0.72, 0.62, C.walnut, 0.5, 0.37, 0, desk);
   box(0.4, 0.2, 0.02, 0x8a6447, 0.5, y, 0.315, desk);
   sph(0.016, gold, 0.5, y, 0.335, desk);
 });
-
 // لابتوب
 rbox(0.34, 0.015, 0.23, 0.005, 0xb8bcc2, -0.2, 0.793, 0.02, desk, { metalness: 0.6, roughness: 0.4 });
 box(0.3, 0.003, 0.1, 0x2b2b2b, -0.2, 0.803, 0.0, desk);
@@ -816,7 +754,6 @@ lid.add(scr);
 const scrLight = new THREE.PointLight(0x7fb8ff, 0.7, 2.5, 2);
 scrLight.position.set(-0.2, 0.95, 0.25);
 desk.add(scrLight);
-
 // أباجورة مكتب
 const dlamp = group(-0.62, 0.785, -0.2, 0, desk);
 cyl(0.07, 0.08, 0.02, 0x2b2b2b, 0, 0.01, 0, dlamp, 20);
@@ -827,14 +764,12 @@ dShade.position.set(0.21, 0.3, 0);
 dlamp.add(dShade);
 sph(0.025, glow(0xffe0a8, 2), 0.21, 0.29, 0, dlamp);
 plight(0.21, 0.25, 0, 6, dlamp, 0xffe0b0);
-
 // كوباية وكتب ونبتة
 cyl(0.04, 0.035, 0.09, C.terra, 0.28, 0.83, -0.18, desk, 18);
 addM(new THREE.TorusGeometry(0.025, 0.007, 8, 12), mat(C.terra), 0.325, 0.83, -0.18, desk).rotation.y = Math.PI / 2;
 books(desk, 0.58, 0.785, -0.2, 5, 0.1);
 succulent(desk, 0.62, 0.785, 0.17);
 rbox(0.2, 0.015, 0.28, 0.004, C.mustard, 0.12, 0.79, 0.15, desk).rotation.y = 0.25;
-
 // كرسي المكتب (بيتحرك حركة خفيفة)
 const dchair = group(0, 0, 0.85, Math.PI + 0.5, desk);
 cyl(0.03, 0.03, 0.3, 0x333333, 0, 0.25, 0, dchair, 10);
@@ -846,7 +781,6 @@ for (let i = 0; i < 5; i++) {
 rbox(0.5, 0.08, 0.48, 0.03, 0x3f4a52, 0, 0.46, 0, dchair);
 rbox(0.46, 0.52, 0.07, 0.03, 0x3f4a52, 0, 0.78, -0.22, dchair).rotation.x = -0.1;
 box(0.04, 0.2, 0.04, 0x222222, 0, 0.55, -0.2, dchair);
-
 // لوحة فلين
 const cork = group(4.97, 1.85, 3.7, -Math.PI / 2);
 box(1.26, 0.81, 0.025, C.walnut, 0, 0, -0.005, cork);
@@ -859,7 +793,6 @@ box(1.2, 0.75, 0.03, 0xc19a6b, 0, 0, 0, cork);
   sph(0.012, 0xc0392b, x, y + 0.06, 0.03, cork);
 });
 box(0.22, 0.17, 0.004, 0xffffff, 0.45, 0.2, 0.019, cork).rotation.z = 0.05;
-
 /* =====================================================
    الكنبة الصغيرة ولمبة الأرضية
 ===================================================== */
@@ -873,7 +806,6 @@ rbox(0.16, 0.34, 0.84, 0.05, C.terra, -0.5, 0.55, 0.02, armc);
 rbox(0.16, 0.34, 0.84, 0.05, C.terra, 0.5, 0.55, 0.02, armc);
 rbox(0.42, 0.42, 0.12, 0.06, C.teal, 0.15, 0.78, -0.22, armc).rotation.x = -0.3;
 rbox(0.5, 0.04, 0.3, 0.02, C.linen, -0.5, 0.74, 0.1, armc).rotation.z = 0.2;
-
 const fl = group(2.9, 0, -4.55);
 cyl(0.18, 0.2, 0.03, 0x2b2b2b, 0, 0.015, 0, fl, 24);
 cyl(0.012, 0.012, 1.6, gold, 0, 0.8, 0, fl, 8);
@@ -882,7 +814,6 @@ flShade.position.y = 1.65;
 fl.add(flShade);
 sph(0.04, glow(0xffe0a8, 2), 0, 1.6, 0, fl);
 plight(0, 1.6, 0, 12, fl);
-
 /* =====================================================
    النباتات
 ===================================================== */
@@ -906,7 +837,6 @@ function bigPlant(x, z, s = 1) {
   }
 }
 bigPlant(-4.2, -4.3, 1.3);
-
 {
   const hp = group(3.6, 0, -0.2);
   cyl(0.004, 0.004, 0.8, 0x222222, 0, H - 0.4, 0, hp, 6);
@@ -916,7 +846,6 @@ bigPlant(-4.2, -4.3, 1.3);
     sph(0.05, 0x4f8a45, Math.cos(a) * 0.1, H - 0.98 - (i % 3) * 0.12, Math.sin(a) * 0.1, hp, 1, 2.2, 0.5);
   }
 }
-
 /* =====================================================
    السقف: مروحة + نجف
 ===================================================== */
@@ -936,7 +865,6 @@ const fanDome = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 12, 0, Math.PI
 fanDome.position.y = -0.36;
 fan.add(fanDome);
 plight(0, -0.45, 0, 14, fan, 0xffe2b8);
-
 function pendant(x, z, len) {
   cyl(0.004, 0.004, len, 0x222222, x, H - len / 2, z, scene, 6);
   cyl(0.04, 0.04, 0.06, 0x222222, x, H - 0.03, z, scene, 12);
@@ -944,7 +872,6 @@ function pendant(x, z, len) {
 }
 pendant(-1.75, -4.3, 1.4);
 pendant(1.75, -4.3, 1.4);
-
 /* =====================================================
    ذرات الغبار
 ===================================================== */
@@ -960,12 +887,10 @@ const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
   color: 0xfff3cf, size: 0.03, transparent: true, opacity: 0.7, depthWrite: false
 }));
 scene.add(dust);
-
 /* =====================================================
    التحكم: ليل/نهار - أنوار - مروحة
 ===================================================== */
 let night = false, lightsOn = true, fanOn = true, fanSpeed = 0.1;
-
 function applyState() {
   hemi.intensity = night ? 0.55 : 2.0;
   hemi.color.set(night ? 0x6f86c8 : 0xffffff);
@@ -987,14 +912,12 @@ $("btnTheme").onclick = () => { night = !night; applyState(); };
 $("btnLight").onclick = () => { lightsOn = !lightsOn; applyState(); };
 $("btnFan").onclick   = () => { fanOn = !fanOn; applyState(); };
 applyState();
-
 /* =====================================================
    لوحة التخصيص 🎨
 ===================================================== */
 const panel = $("panel");
 if (innerWidth < 800) panel.classList.add("hide");
 $("btnPanel").onclick = () => panel.classList.toggle("hide");
-
 const wallColors = [
   [0x9db0ad, "أخضر مريمية"], [0xeae0cf, "كريمي"], [0xa9c6dc, "أزرق سماوي"],
   [0xe8c4c4, "وردي"], [0xc9bfdc, "لافندر"], [0xf0dfa0, "أصفر فاتح"],
@@ -1008,7 +931,6 @@ const curColors = [
   [0x4f7f82, "تركواز"], [0x8a3f4a, "عنابي"], [0xd9a441, "خردلي"], [0xe9e2d4, "أوف وايت"],
   [0x3b4f7a, "كحلي"], [0xb5654a, "تيراكوتا"], [0x6a4c93, "بنفسجي"], [0x5f8a5f, "أخضر"]
 ];
-
 function makeSwatches(id, list, onPick) {
   const host = $(id);
   list.forEach(([hex, name]) => {
@@ -1024,7 +946,6 @@ function makeSwatches(id, list, onPick) {
     host.appendChild(b);
   });
 }
-
 // الحيطان
 let wallTarget = "all";
 function setWall(hex) {
@@ -1037,7 +958,6 @@ document.querySelectorAll("[data-wt]").forEach(b => b.onclick = () => {
   wallTarget = b.dataset.wt;
   document.querySelectorAll("[data-wt]").forEach(x => x.classList.toggle("on", x === b));
 });
-
 // الأرضية
 function setFloor(key) {
   floorMat.map = floorTextures[key];
@@ -1046,11 +966,9 @@ function setFloor(key) {
   document.querySelectorAll("[data-fl]").forEach(x => x.classList.toggle("on", x.dataset.fl === key));
 }
 document.querySelectorAll("[data-fl]").forEach(b => b.onclick = () => setFloor(b.dataset.fl));
-
 // السرير والستارة
 makeSwatches("bedSw", bedColors, hex => { fadeTo(bedTop, hex); fadeTo(bedSide, hex, 0.82); });
 makeSwatches("curSw", curColors, hex => { fadeTo(curA, hex); fadeTo(curB, hex, 0.8); });
-
 // إعادة الضبط
 $("btnReset").onclick = () => {
   fadeTo(backWall, C.sage);
@@ -1065,7 +983,6 @@ $("btnReset").onclick = () => {
   document.querySelectorAll("#panel .sw.on").forEach(x => x.classList.remove("on"));
   $("wallCustom").value = "#9db0ad";
 };
-
 /* =====================================================
    زوايا الكاميرا
 ===================================================== */
@@ -1086,36 +1003,231 @@ document.querySelectorAll("[data-view]").forEach(b => {
   };
 });
 controls.addEventListener("start", () => goal = null);
-
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
+/* =====================================================
+   VR 🥽
+===================================================== */
+renderer.xr.enabled = true;
+renderer.xr.setFramebufferScaleFactor(0.9);
+document.body.appendChild(VRButton.createButton(renderer));
 
+// "جسم" اللاعب: بنحرك المجموعة دي، والنظارة بتحرك الكاميرا جواها
+const rig = new THREE.Group();
+scene.add(rig);
+rig.add(camera);
+
+const headPos = () => camera.getWorldPosition(new THREE.Vector3());
+
+function moveHeadTo(x, z) {
+  const h = headPos();
+  rig.position.x += THREE.MathUtils.clamp(x, -4.6, 4.6) - h.x;
+  rig.position.z += THREE.MathUtils.clamp(z, -4.6, 4.6) - h.z;
+}
+function turn(angle) {
+  const before = headPos();
+  rig.rotation.y += angle;
+  rig.updateMatrixWorld(true);
+  moveHeadTo(before.x, before.z);
+}
+function goTo(x, z, lookX, lookZ) {
+  const local = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ");
+  rig.rotation.y = Math.atan2(x - lookX, z - lookZ) - local.y;
+  rig.updateMatrixWorld(true);
+  moveHeadTo(x, z);
+}
+
+/* ---------- القائمة العايمة ---------- */
+const spots = [
+  [0, 1.5, 0, -3],          // عام
+  [1.9, -1.2, 0, -4],       // السرير
+  [-2.5, -2.5, -4.6, -2.5], // الدولاب
+  [2.6, 1.5, 4.8, 1.5],     // التسريحة
+  [2.4, 3.2, 4.8, 3.7],     // المكتب
+  [0.9, -1.2, 1.6, -2.1]    // القطة
+];
+const floorKeys = ["oak", "light", "dark", "tile"];
+let iSpot = 0, iWall = 0, iFloor = 0, iBed = 0, iCur = 0;
+
+const items = [
+  [() => night ? "☀️ نهار" : "🌙 ليل", () => $("btnTheme").click()],
+  [() => "💡 الأنوار", () => $("btnLight").click()],
+  [() => "🌀 المروحة", () => $("btnFan").click()],
+  [() => "🎨 لون الحيطان", () => setWall(wallColors[++iWall % wallColors.length][0])],
+  [() => "🪵 الأرضية", () => setFloor(floorKeys[++iFloor % floorKeys.length])],
+  [() => "🛏️ غطاء السرير", () => {
+    const hex = bedColors[++iBed % bedColors.length][0];
+    fadeTo(bedTop, hex); fadeTo(bedSide, hex, 0.82);
+  }],
+  [() => "🪟 الستارة", () => {
+    const hex = curColors[++iCur % curColors.length][0];
+    fadeTo(curA, hex); fadeTo(curB, hex, 0.8);
+  }],
+  [() => "📍 المكان التالي", () => goTo(...spots[++iSpot % spots.length])],
+  [() => "↺ إعادة الضبط", () => $("btnReset").click()]
+];
+
+const menuCanvas = document.createElement("canvas");
+menuCanvas.width = 512;
+menuCanvas.height = items.length * 80;
+const menuTex = new THREE.CanvasTexture(menuCanvas);
+menuTex.colorSpace = THREE.SRGBColorSpace;
+const menu = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.5, 0.5 * menuCanvas.height / 512),
+  new THREE.MeshBasicMaterial({ map: menuTex, transparent: true, depthTest: false })
+);
+menu.renderOrder = 10;
+menu.visible = false;
+scene.add(menu);
+
+let hover = -1;
+function drawMenu() {
+  const g = menuCanvas.getContext("2d");
+  g.clearRect(0, 0, 512, menuCanvas.height);
+  g.font = "34px Tahoma, Arial";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.direction = "rtl";
+  items.forEach(([label], i) => {
+    g.fillStyle = i === hover ? "#d9a441" : "rgba(35,35,40,.92)";
+    g.fillRect(4, i * 80 + 4, 504, 72);
+    g.fillStyle = i === hover ? "#222" : "#fff";
+    g.fillText(label(), 256, i * 80 + 40);
+  });
+  menuTex.needsUpdate = true;
+}
+function placeMenu() {
+  const h = headPos();
+  const dir = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+  menu.position.copy(h).addScaledVector(dir, 1);
+  menu.position.y = h.y - 0.1;
+  menu.lookAt(h.x, menu.position.y, h.z);
+  menu.visible = true;
+  drawMenu();
+}
+
+/* ---------- يدين التحكم ---------- */
+const raycaster = new THREE.Raycaster();
+const rotM = new THREE.Matrix4();
+function aim(c) {
+  rotM.identity().extractRotation(c.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(rotM);
+}
+function menuHit() {
+  if (!menu.visible) return -1;
+  const hit = raycaster.intersectObject(menu)[0];
+  return hit ? Math.min(items.length - 1, Math.floor((1 - hit.uv.y) * items.length)) : -1;
+}
+
+const marker = new THREE.Mesh(
+  new THREE.RingGeometry(0.15, 0.2, 32).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xd9a441 })
+);
+marker.visible = false;
+scene.add(marker);
+
+const hands = [0, 1].map(i => {
+  const c = renderer.xr.getController(i);
+  rig.add(c);
+  const ray = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1.5)]),
+    new THREE.LineBasicMaterial({ color: 0xffffff })
+  );
+  c.add(ray);
+  c.addEventListener("connected", e => c.userData.source = e.data);
+  c.addEventListener("disconnected", () => c.userData.source = null);
+  // الزناد: اختيار من القائمة أو انتقال على الأرض
+  c.addEventListener("selectstart", () => {
+    aim(c);
+    const i = menuHit();
+    if (i >= 0) { items[i][1](); drawMenu(); return; }
+    const hit = raycaster.intersectObject(floor)[0];
+    if (hit) moveHeadTo(hit.point.x, hit.point.z);
+  });
+  // زرار القبضة: إظهار وإخفاء القائمة
+  c.addEventListener("squeezestart", () => menu.visible ? menu.visible = false : placeMenu());
+  return c;
+});
+
+let turnReady = true, startFrames = 0;
+function updateVR(dt) {
+  // بنستنى كام فريم لحد ما النظارة تحدد مكان الراس
+  if (startFrames > 0 && --startFrames === 0) { goTo(...spots[0]); placeMenu(); }
+
+  let newHover = -1;
+  marker.visible = false;
+  hands.forEach(c => {
+    const src = c.userData.source;
+    if (!src) return;
+    aim(c);
+    const i = menuHit();
+    if (i >= 0) newHover = i;
+    else {
+      const hit = raycaster.intersectObject(floor)[0];
+      if (hit) { marker.position.copy(hit.point).y = 0.04; marker.visible = true; }
+    }
+    if (!src.gamepad) return;
+    const x = src.gamepad.axes[2] || 0, y = src.gamepad.axes[3] || 0;
+    if (src.handedness === "left") {          // العصاية الشمال: المشي
+      if (Math.hypot(x, y) < 0.15) return;
+      const f = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+      const h = headPos();
+      moveHeadTo(h.x + (-f.z * x - f.x * y) * 1.6 * dt,
+                 h.z + ( f.x * x - f.z * y) * 1.6 * dt);
+    } else if (src.handedness === "right") {  // العصاية اليمين: اللف
+      if (Math.abs(x) > 0.7 && turnReady) { turn(-Math.sign(x) * Math.PI / 6); turnReady = false; }
+      if (Math.abs(x) < 0.3) turnReady = true;
+    }
+  });
+  if (newHover !== hover) { hover = newHover; drawMenu(); }
+}
+
+/* ---------- الدخول والخروج من VR ---------- */
+const desktopPos = new THREE.Vector3();
+renderer.xr.addEventListener("sessionstart", () => {
+  desktopPos.copy(camera.position);
+  goal = null;
+  controls.enabled = false;
+  renderer.xr.setFoveation(1);
+  renderer.shadowMap.autoUpdate = false;   // تحسين للأداء
+  renderer.shadowMap.needsUpdate = true;
+  startFrames = 10;
+});
+renderer.xr.addEventListener("sessionend", () => {
+  rig.position.set(0, 0, 0);
+  rig.rotation.set(0, 0, 0);
+  camera.position.copy(desktopPos);
+  camera.fov = 60;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  controls.enabled = true;
+  controls.update();
+  menu.visible = marker.visible = false;
+  renderer.shadowMap.autoUpdate = true;
+});
 /* =====================================================
    التشغيل
 ===================================================== */
 const clock = new THREE.Clock();
-
 function animate() {
-  requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
-
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  if (renderer.xr.isPresenting) updateVR(dt);
   if (goal) {
     camera.position.lerp(goal.p, 0.06);
     controls.target.lerp(goal.t, 0.06);
     if (camera.position.distanceTo(goal.p) < 0.02) goal = null;
   }
-  controls.update();
-
+  if (!renderer.xr.isPresenting) controls.update();
   // انتقال الألوان بنعومة
   fades.forEach(f => f.m.color.lerp(f.c, 0.12));
-
   // المروحة
   fanSpeed += ((fanOn ? 0.12 : 0) - fanSpeed) * 0.02;
   blades.rotation.y += fanSpeed;
-
   // الساعة
   const d = new Date();
   const s = d.getSeconds() + d.getMilliseconds() / 1000;
@@ -1124,14 +1236,11 @@ function animate() {
   hSec.rotation.z = -s / 60 * Math.PI * 2;
   hMin.rotation.z = -m / 60 * Math.PI * 2;
   hHour.rotation.z = -h / 12 * Math.PI * 2;
-
   // النباتات
   swayers.forEach(o => o.piv.rotation.z = o.base + Math.sin(t * 1.2 + o.ph) * 0.03);
-
   // القطة بتتنفس وكرسي المكتب بيلف شوية
   catBody.scale.y = 0.8 + Math.sin(t * 2) * 0.03;
   dchair.rotation.y = Math.PI + 0.5 + Math.sin(t * 0.6) * 0.18;
-
   // الغبار
   if (dust.visible) {
     for (let i = 0; i < dustN; i++) {
@@ -1141,11 +1250,9 @@ function animate() {
     }
     dustGeo.attributes.position.needsUpdate = true;
   }
-
   renderer.render(scene, camera);
 }
-animate();
+renderer.setAnimationLoop(animate);
 </script>
-
 </body>
 </html>
