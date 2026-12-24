@@ -113,7 +113,6 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { VRButton } from "three/addons/webxr/VRButton.js";
-import { StereoEffect } from "three/addons/effects/StereoEffect.js";
 /* =====================================================
    المشهد والكاميرا
 ===================================================== */
@@ -1203,11 +1202,47 @@ renderer.xr.addEventListener("sessionend", () => {
   renderer.shadowMap.autoUpdate = true;
 });
 /* =====================================================
-   نظارة الكرتون 📱
+   نظارة الكرتون 📱 (عدستين)
 ===================================================== */
-const stereo = new StereoEffect(renderer);
-stereo.setEyeSeparation(0.064);
+const stereo = new THREE.StereoCamera();
+stereo.eyeSep = 0.064;
 let cardboard = false, sensor = null, yawOffset = null, cardSpot = 0;
+
+// صورة كل عين بتترسم هنا الأول
+const eyeTargets = [0, 1].map(() =>
+  new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 4 }));
+
+// شكل العدسة (حواف مقوسة)
+const lensMat = new THREE.ShaderMaterial({
+  uniforms: { map: { value: null }, k: { value: 0.18 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }`,
+  fragmentShader: `
+    uniform sampler2D map;
+    uniform float k;
+    varying vec2 vUv;
+    void main() {
+      vec2 p = vUv * 2.0 - 1.0;
+      vec2 q = p * (1.0 + k * dot(p, p)) / (1.0 + k);
+      if (abs(q.x) > 1.0 || abs(q.y) > 1.0) {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+      }
+      gl_FragColor = texture2D(map, q * 0.5 + 0.5);
+      #include <colorspace_fragment>
+    }`,
+  depthTest: false,
+  depthWrite: false
+});
+const lensScene = new THREE.Scene();
+const lensCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const lensQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lensMat);
+lensQuad.frustumCulled = false;
+lensScene.add(lensQuad);
 
 const cardBtn = document.createElement("button");
 cardBtn.textContent = "📱 نظارة كرتون";
@@ -1215,8 +1250,12 @@ $("ui").prepend(cardBtn);
 
 const exitBtn = document.createElement("button");
 exitBtn.textContent = "✖";
-exitBtn.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:none;width:36px;height:36px;border:none;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:18px";
+exitBtn.style.cssText = "position:fixed;top:10px;right:10px;z-index:30;display:none;width:36px;height:36px;border:none;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:18px";
 document.body.appendChild(exitBtn);
+
+const divider = document.createElement("div");
+divider.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;display:none;background:#fff;pointer-events:none";
+document.body.appendChild(divider);
 
 const onSensor = e => { if (e.alpha !== null) sensor = e; };
 
@@ -1225,39 +1264,34 @@ function showUI(show) {
     const el = $(id);
     if (el) el.style.visibility = show ? "visible" : "hidden";
   });
-  exitBtn.style.display = show ? "none" : "block";
+  exitBtn.style.display = divider.style.display = show ? "none" : "block";
+}
+
+function goSpot(i) {
+  const [x, z, lookX, lookZ] = spots[i];
+  camera.position.set(x, 1.6, z);
+  camera.lookAt(lookX, 1.3, lookZ);   // لو مفيش حساس المنظر بيفضل ثابت
+  yawOffset = null;
 }
 
 cardBtn.onclick = async () => {
   // الآيفون لازم ياخد إذن الحساسات الأول
   if (window.DeviceOrientationEvent?.requestPermission) {
     const res = await DeviceOrientationEvent.requestPermission().catch(() => "denied");
-    if (res !== "granted") { alert("لازم توافقي على إذن حساس الحركة"); return; }
+    if (res !== "granted") alert("من غير إذن حساس الحركة المنظر هيبقى ثابت");
   }
   sensor = null;
-  yawOffset = null;
   cardSpot = 0;
   addEventListener("deviceorientation", onSensor);
-  try {
-    await document.documentElement.requestFullscreen?.();
-    await screen.orientation?.lock?.("landscape");
-  } catch (e) { /* بعض الموبايلات مش بتدعم ده */ }
+  try { await document.documentElement.requestFullscreen?.(); }
+  catch (e) { /* بعض الموبايلات مش بتدعم ده */ }
 
   cardboard = true;
   goal = null;
   controls.enabled = false;
-  camera.position.set(spots[0][0], 1.6, spots[0][1]);
-  camera.rotation.set(0, 0, 0);
   camera.fov = 80;
-  camera.updateProjectionMatrix();
+  goSpot(cardSpot);
   showUI(false);
-
-  setTimeout(() => {
-    if (cardboard && !sensor) {
-      exitCardboard();
-      alert("حساس الحركة مش شغال. افتحي الصفحة من https على الموبايل");
-    }
-  }, 2500);
 };
 
 function exitCardboard() {
@@ -1282,8 +1316,7 @@ exitBtn.onclick = exitCardboard;
 renderer.domElement.addEventListener("click", () => {
   if (!cardboard) return;
   cardSpot = (cardSpot + 1) % spots.length;
-  camera.position.set(spots[cardSpot][0], 1.6, spots[cardSpot][1]);
-  yawOffset = null;
+  goSpot(cardSpot);
 });
 
 const devEuler = new THREE.Euler();
@@ -1307,6 +1340,44 @@ function updateCard() {
     yawOffset = Math.atan2(x - lookX, z - lookZ) - Math.atan2(-f.x, -f.z);
   }
   camera.quaternion.premultiply(yawQ.setFromAxisAngle(yAxis, yawOffset));
+}
+
+function renderStereo() {
+  const w = innerWidth, h = innerHeight;
+  const tall = h > w;                       // بالطول: فوق وتحت / بالعرض: جنب بعض
+  const cw = tall ? w : w / 2;
+  const ch = tall ? h / 2 : h;
+  const size = Math.floor(Math.min(cw, ch) * 0.92);
+  const px = Math.min(1536, Math.floor(size * renderer.getPixelRatio() * 1.15));
+
+  divider.style.width  = tall ? "40%" : "2px";
+  divider.style.height = tall ? "2px" : "40%";
+
+  camera.aspect = 1;
+  camera.updateProjectionMatrix();
+  camera.updateWorldMatrix(true, false);
+  stereo.update(camera);
+
+  [stereo.cameraL, stereo.cameraR].forEach((eye, i) => {
+    eyeTargets[i].setSize(px, px);
+    renderer.setRenderTarget(eyeTargets[i]);
+    renderer.render(scene, eye);
+  });
+
+  renderer.setRenderTarget(null);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, w, h);
+  renderer.clear();
+  renderer.autoClear = false;
+  eyeTargets.forEach((target, i) => {
+    const cx = tall ? w / 2 : cw * i + cw / 2;
+    const cy = tall ? h - (ch * i + ch / 2) : h / 2;
+    renderer.setViewport(cx - size / 2, cy - size / 2, size, size);
+    lensMat.uniforms.map.value = target.texture;
+    renderer.render(lensScene, lensCam);
+  });
+  renderer.autoClear = true;
+  renderer.setViewport(0, 0, w, h);
 }
 /* =====================================================
    التشغيل
@@ -1344,7 +1415,7 @@ function animate() {
     }
     dustGeo.attributes.position.needsUpdate = true;
   }
-  if (cardboard) stereo.render(scene, camera);
+  if (cardboard) renderStereo();
   else renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(animate);
